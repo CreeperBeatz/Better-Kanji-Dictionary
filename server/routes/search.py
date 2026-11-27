@@ -463,6 +463,35 @@ def _romaji_reading(q: str) -> str:
     return readings[0] if readings else ""
 
 
+def _english_beats(english: tuple[list[int], dict[int, int]], romaji_ids: list[int]) -> bool:
+    """Whether a gloss that is the query itself belongs to a commoner word than
+    any the romaji reading found: by JLPT level, then by newspaper rank; a tie
+    is romaji's. iron is 鉄 (N3), not 異論 (N1). A side with a common word that
+    lacks a measure is not judged by it -- no function word is in the
+    newspapers or every JLPT list, so sore is still それ and made まで -- and a
+    side without one is ranked last by it: name is 名前, not 舐め."""
+    exact = [w for w in english[0] if english[1][w] <= 1]
+    if not exact:
+        return False
+
+    def best(ids: list[int]) -> tuple[int | None, int | None]:
+        row = query_one(
+            "SELECT MAX(j.level) AS level, -MIN(w.nf) AS nf, MAX(w.common) AS common FROM word w "
+            "LEFT JOIN word_jlpt j ON j.word_id = w.id WHERE w.id IN (" + ",".join("?" * len(ids)) + ")",
+            tuple(ids),
+        )
+        last = None if row["common"] else -999
+        return (  # each higher is commoner
+            row["level"] if row["level"] is not None else last,
+            row["nf"] if row["nf"] is not None else last,
+        )
+
+    for e, j in zip(best(exact), best(romaji_ids)):
+        if e is not None and j is not None and e != j:
+            return e > j
+    return False
+
+
 def _search(q: str, limit: int, lang: str, common: bool, sort: str, order: str) -> dict:
     q = q.strip()
     if not q:
@@ -530,7 +559,14 @@ def _search(q: str, limit: int, lang: str, common: bool, sort: str, order: str) 
         romaji = kana_guess
         # Whether English has the query's words themselves; asked at most once.
         # Romaji with a long-vowel mark (pātī) is never English.
-        english_has = functools.cache(lambda: not has_long_marks(q) and bool(_english_words(q, limit, prefix=False)[0]))
+        english = functools.cache(lambda: ([], {}) if has_long_marks(q) else _english_words(q, limit, prefix=False))
+        english_has = lambda: bool(english()[0])  # noqa: E731
+        english_won = not japanese and bool(word_ids) and _english_beats(english(), word_ids)
+        if english_won:
+            # Romaji that is an English word, where English means the commoner
+            # word: iron is 鉄, not 異論 read いろん -- which stays one tap away.
+            alternatives.append({"kind": "romaji", "query": romaji})
+            word_ids, inflections = [], {}
         if not japanese and not word_ids:
             # Loanwords are written in katakana: koohii is コーヒー -- unless
             # English has the word itself (pan is a pan, not パン).
@@ -544,8 +580,8 @@ def _search(q: str, limit: int, lang: str, common: bool, sort: str, order: str) 
         if latin_bg:
             reading = _shlyokavitsa(q)
             found, tiers = _bulgarian_words(reading, limit) if reading else ([], {})
-            if word_ids and found:
-                # Romaji won, but the Bulgarian reading is one tap away.
+            if (word_ids or english_won) and found:
+                # Romaji or English won, but the Bulgarian reading is one tap away.
                 alternatives.append({"kind": "bulgarian", "query": reading})
             elif found:
                 word_ids, bg_terms, bg_tiers, bg_text = found, bg.terms(reading), tiers, reading

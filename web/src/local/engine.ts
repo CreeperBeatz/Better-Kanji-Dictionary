@@ -390,6 +390,30 @@ export class Engine {
     return readings[0] ?? ''
   }
 
+  /**
+   * Whether a gloss that is the query itself belongs to a commoner word than
+   * any the romaji reading found: by JLPT level, then by newspaper rank; a tie
+   * is romaji's. A side with a common word that lacks a measure is not judged
+   * by it (sore is still それ, made まで); a side without one is ranked last by
+   * it (name is 名前, not 舐め). The server's `_english_beats`.
+   */
+  private englishBeats([ids, tiers]: [number[], Map<number, number>], romaji: number[]): boolean {
+    const exact = ids.filter((w) => tiers.get(w)! <= 1)
+    if (!exact.length) return false
+    // Each higher is commoner; null where the side is not judged by it.
+    const best = (words: number[]): (number | null)[] => {
+      const levels = words.map((w) => this.jlpt[w]).filter(Boolean)
+      const ranks = words.map((w) => this.nf[w]).filter(Boolean)
+      const last = words.some((w) => this.common[w]) ? null : -999
+      return [levels.length ? Math.max(...levels) : last, ranks.length ? -Math.min(...ranks) : last]
+    }
+    const [en, jp] = [best(exact), best(romaji)]
+    for (let k = 0; k < en.length; k++) {
+      if (en[k] !== null && jp[k] !== null && en[k] !== jp[k]) return en[k]! > jp[k]!
+    }
+    return false
+  }
+
   /** The first `n` of `words` in the order asked for (`orderKey`), then by id. */
   private inOrder(words: Iterable<number>, sort: SearchSort, desc: boolean, n: number): number[] {
     return [...words]
@@ -570,8 +594,17 @@ export class Engine {
       const romaji = kanaGuess
       // Whether English has the query's words themselves; asked at most once.
       // Romaji with a long-vowel mark (pātī) is never English.
-      let englishHasIt: boolean | undefined
-      const englishHas = () => (englishHasIt ??= !hasLongMarks(q) && this.englishWords(q, limit, false)[0].length > 0)
+      let englishIt: [number[], Map<number, number>] | undefined
+      const english = () => (englishIt ??= hasLongMarks(q) ? [[], new Map()] : this.englishWords(q, limit, false))
+      const englishHas = () => english()[0].length > 0
+      const englishWon = !japanese && wordIdx.length > 0 && this.englishBeats(english(), wordIdx)
+      if (englishWon) {
+        // Romaji that is an English word, where English means the commoner
+        // word: iron is 鉄, not 異論 read いろん -- which stays one tap away.
+        alternatives.push({ kind: 'romaji', query: romaji })
+        wordIdx = []
+        inflections.clear()
+      }
       if (!japanese && !wordIdx.length) {
         // Loanwords are written in katakana: koohii is コーヒー -- unless
         // English has the word itself (pan is a pan, not パン).
@@ -589,8 +622,8 @@ export class Engine {
       if (latinBg) {
         const reading = this.shlyokavitsa(q)
         const [found, tiers] = reading ? this.bulgarianWords(reading, limit) : [[], new Map()]
-        if (wordIdx.length && found.length) {
-          // Romaji won, but the Bulgarian reading is one tap away.
+        if ((wordIdx.length || englishWon) && found.length) {
+          // Romaji or English won, but the Bulgarian reading is one tap away.
           alternatives.push({ kind: 'bulgarian', query: reading! })
         } else if (found.length) {
           wordIdx = found

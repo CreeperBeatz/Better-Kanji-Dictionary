@@ -65,6 +65,8 @@ HARD = [
     "koohii", "kōhī", "koohi", "terebi", "meeru", "meiru", "suupaa", "raamen", "kamera", "hoteru",
     "konpyuutaa", "konpyuut", "aisukuriimu", "bouringu", "paatii", "pātī", "dizunii", "shefu", "chekku",
     "wain", "chiizu", "vaiorin", "fan", "pan", "pen", "wine",
+    # romaji that is an English word: English when it means the commoner word
+    "iron", "name", "nose", "same", "ten", "no", "made", "sore", "kore", "sake", "kite", "man", "tire",
     # misspellings: one word, two words, one wrong of two, nothing close
     "beutiful", "elefant", "recieve", "neccessary", "hapy", "tomorow", "freind", "red caar",
     "beutiful hause", "xqzvy", "Recieve",
@@ -83,7 +85,7 @@ HARD_BG = [
     "voda", "4ovek", "chovek", "zhaba", "riba", "more", "kasa", "kotka", "kniga", "dete", "prozorec",
     "prozorets", "dobro utro", "yaponski ezik", "6apka", "shtastie", "wastie", "dyzhd", "d1zhd", "sam",
     # ordinary queries, to see Bulgarian mode leaves them alone
-    "water", "taberu", "食べる", "日本", "nihongo", "x-ray", "12", "!!",
+    "water", "taberu", "食べる", "日本", "nihongo", "x-ray", "12", "!!", "iron", "mama",
 ]
 
 LATIN = dict(zip("абвгдежзийклмнопрстуфхцчшщъьюя",

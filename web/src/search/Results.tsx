@@ -66,6 +66,8 @@ const S = strings(
     readAs: 'read as {r}',
     alternative: 'in Bulgarian: {q}',
     alternativeTitle: 'Search for {q} in Bulgarian',
+    alternativeRomaji: 'as romaji: {q}',
+    alternativeRomajiTitle: 'Search for {q}, the query read as romaji',
     corrected: 'Showing results for',
     correctedTitle: 'Nothing matched {q} as typed',
     orSpelling: 'or',
@@ -118,6 +120,8 @@ const S = strings(
     readAs: 'прочетено като {r}',
     alternative: 'на български: {q}',
     alternativeTitle: 'Търсете {q} на български',
+    alternativeRomaji: 'като ромаджи: {q}',
+    alternativeRomajiTitle: 'Търсете {q}, търсеното прочетено като ромаджи',
     corrected: 'Резултати за',
     correctedTitle: 'Нищо не отговаря на {q}, както е написано',
     orSpelling: 'или',
@@ -593,8 +597,12 @@ export function SearchPage({ q, onKanji, onWord, onSearch, asked, onAsk, open, o
           {alternatives.map((a) => (
             <span key={a.query}>
               {reading && ' · '}
-              <button className="clear" onClick={() => onSearch(a.query)} title={t('alternativeTitle', { q: a.query })}>
-                {t('alternative', { q: a.query })}
+              <button
+                className="clear"
+                onClick={() => onSearch(a.query)}
+                title={t(a.kind === 'romaji' ? 'alternativeRomajiTitle' : 'alternativeTitle', { q: a.query })}
+              >
+                {t(a.kind === 'romaji' ? 'alternativeRomaji' : 'alternative', { q: a.query })}
               </button>
             </span>
           ))}
